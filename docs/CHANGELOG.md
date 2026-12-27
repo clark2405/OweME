@@ -6,6 +6,14 @@ optional account sync** — see [HANDOFF.md](./HANDOFF.md).
 
 ---
 
+## 2026-12-22 — Security fixes: borrower ownership + auto-nudge
+
+- **Loans can only reference the owner's own borrowers** — new migration
+  `20261222000000_loans_borrower_same_owner.sql` (composite foreign key).
+- **`auto-nudge`** escapes user text in the email HTML and rejects callers without
+  the new `CRON_SECRET` (sent as an `x-cron-secret` header).
+- **Still needed before auto-nudge goes live:** a send limit and an unsubscribe link.
+
 ## 2026-07-09 — "The web of your stuff" — dynamic force-directed graph
 
 - **New `/graph` full-screen route** — an interactive graphify-style node graph of

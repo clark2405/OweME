@@ -24,7 +24,8 @@
 // bypass RLS by design, scoped to exactly the auto_nudge=true rows.
 //
 // Deploy:  supabase functions deploy auto-nudge
-// Secrets: supabase secrets set RESEND_API_KEY=... WEB_URL=https://your-web-app
+// Secrets: supabase secrets set RESEND_API_KEY=... WEB_URL=https://your-web-app CRON_SECRET=<long random>
+// The Cron job must send that value in an `x-cron-secret` header.
 // (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are injected automatically.)
 // Schedule: Supabase Dashboard → Edge Functions → auto-nudge → Cron, or
 // `select cron.schedule(...)` via pg_cron — hourly or daily is plenty since the
@@ -63,6 +64,16 @@ interface LoanRow {
   last_auto_nudge_at: string | null;
   borrower_id: string;
   borrowers: { name: string; email: string | null } | null;
+}
+
+/** User-controlled text must be escaped before it goes into the email HTML. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function whatLabel(loan: LoanRow): string {
@@ -127,6 +138,13 @@ function emailHtml(what: string, isMoney: boolean, lentAt: string, link: string)
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
+  // Scheduler only. The public app key and ordinary user sessions must not be
+  // able to trigger a run. Fails closed when the secret isn't configured.
+  const cronSecret = Deno.env.get('CRON_SECRET');
+  if (!cronSecret || req.headers.get('x-cron-secret') !== cronSecret) {
+    return json({ error: 'Unauthorized' }, 401);
+  }
+
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -163,7 +181,7 @@ Deno.serve(async (req: Request) => {
       }
       const link = `${webUrl}/n/${token}`;
       const isMoney = loan.type === 'money';
-      const what = whatLabel(loan);
+      const what = escapeHtml(whatLabel(loan));
 
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',

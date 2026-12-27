@@ -670,10 +670,11 @@ deliberate, separate decision.
   - **Manual steps (none done yet):**
     1. Apply migration `20260623000000_auto_nudge.sql` to the live project.
     2. `supabase functions deploy auto-nudge`.
-    3. `supabase secrets set RESEND_API_KEY=... WEB_URL=https://your-web-app`
+    3. `supabase secrets set RESEND_API_KEY=... WEB_URL=https://your-web-app CRON_SECRET=<long random>`
        (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are injected automatically).
     4. Schedule it (Supabase Dashboard → Edge Functions → Cron, or `pg_cron`) —
-       hourly or daily is plenty since the cadence itself is weekly+.
+       hourly or daily is plenty since the cadence itself is weekly+. The job must
+       send `CRON_SECRET` in an `x-cron-secret` header.
     5. End-to-end test: opt a real loan in with a real borrower email, invoke the
        function manually once, confirm the email + link arrive and mark-returned
        flips the loan.
